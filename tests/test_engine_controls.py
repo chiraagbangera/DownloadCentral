@@ -252,6 +252,126 @@ def test_youtube_command_uses_per_job_preferences():
     assert command[command.index("--remux-video") + 1] == "mkv"
 
 
+def test_youtube_playlist_download_uses_playlist_named_subfolder(monkeypatch):
+    jobs = {"job-1": {"id": "job-1", "log": []}}
+
+    def build_command(job):
+        return [
+            "yt-dlp", "--format", module.FORMAT_SELECTOR,
+            "--paths", "/downloads",
+            "--output", "%(title)s.%(ext)s", job["url"],
+        ]
+
+    monkeypatch.setattr(
+        engine_controls.subprocess,
+        "run",
+        lambda *args, **kwargs: pytest.fail(
+            "the engine's playlist title should avoid a second metadata request"
+        ),
+    )
+    module = SimpleNamespace(
+        FORMAT_SELECTOR="old-selector",
+        build_command=build_command,
+        append_log=lambda job_id, line: None,
+        jobs=jobs,
+        jobs_lock=threading.Lock(),
+    )
+    engine_controls._install_youtube_quality_tracking(module)
+    job = {
+        "url": "https://example.test/playlist",
+        "playlist": True,
+        "title": "My Playlist: Favorites",
+    }
+
+    command = module.build_command(job)
+
+    output = command[command.index("--output") + 1]
+    assert output == "My Playlist_ Favorites/%(title)s.%(ext)s"
+    assert job["playlist_folder"] == "My Playlist_ Favorites"
+
+
+def test_youtube_playlist_folder_falls_back_to_first_video(monkeypatch):
+    def build_command(job):
+        return ["yt-dlp", "-o", "/downloads/%(title)s.%(ext)s", job["url"]]
+
+    metadata = {
+        "_type": "playlist",
+        "entries": [{"title": "First / Video"}, {"title": "Second Video"}],
+    }
+    monkeypatch.setattr(
+        engine_controls.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=json.dumps(metadata), stderr="",
+        ),
+    )
+    module = SimpleNamespace(
+        FORMAT_SELECTOR="old-selector",
+        build_command=build_command,
+        append_log=lambda job_id, line: None,
+        jobs={},
+        jobs_lock=threading.Lock(),
+    )
+    engine_controls._install_youtube_quality_tracking(module)
+
+    command = module.build_command({
+        "url": "https://example.test/playlist", "playlist": True,
+    })
+
+    assert command[command.index("-o") + 1] == "/downloads/First _ Video/%(title)s.%(ext)s"
+
+
+def test_youtube_playlist_metadata_failure_uses_output_template_fallback(monkeypatch):
+    def build_command(job):
+        return ["yt-dlp", "--output", "/downloads/%(title)s.%(ext)s", job["url"]]
+
+    monkeypatch.setattr(
+        engine_controls.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout="", stderr="failed"),
+    )
+    module = SimpleNamespace(
+        FORMAT_SELECTOR="old-selector",
+        build_command=build_command,
+        append_log=lambda job_id, line: None,
+        jobs={},
+        jobs_lock=threading.Lock(),
+    )
+    engine_controls._install_youtube_quality_tracking(module)
+
+    command = module.build_command({
+        "url": "https://example.test/playlist", "playlist": True,
+    })
+
+    output = command[command.index("--output") + 1]
+    assert output == "/downloads/%(playlist_title,title)s/%(title)s.%(ext)s"
+
+
+def test_single_youtube_video_keeps_existing_output_location(monkeypatch):
+    def build_command(job):
+        return ["yt-dlp", "--output", "/downloads/%(title)s.%(ext)s", job["url"]]
+
+    monkeypatch.setattr(
+        engine_controls.subprocess,
+        "run",
+        lambda *args, **kwargs: pytest.fail("single videos should not fetch playlist metadata"),
+    )
+    module = SimpleNamespace(
+        FORMAT_SELECTOR="old-selector",
+        build_command=build_command,
+        append_log=lambda job_id, line: None,
+        jobs={},
+        jobs_lock=threading.Lock(),
+    )
+    engine_controls._install_youtube_quality_tracking(module)
+
+    command = module.build_command({
+        "url": "https://example.test/video", "playlist": False,
+    })
+
+    assert command[command.index("--output") + 1] == "/downloads/%(title)s.%(ext)s"
+
+
 def test_queued_youtube_preferences_update_without_moving_job(tmp_path):
     module = fake_engine(tmp_path)
     engine_controls.install_engine_controls("youtube", module)

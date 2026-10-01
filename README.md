@@ -9,7 +9,7 @@ Download Central provides one uniform, tabbed UI for the Raspberry Pi file, HLS,
 - Direct-to-NAS downloads when size is unknown or local free space is insufficient
 - File discovery, Google Drive folders, resume, cancel, retry, and cleanup
 - Direct `.m3u8` capture, Referer support, ffmpeg progress, and MP4 output
-- YouTube playlist support, configurable quality selection, merge headroom, and activity logs
+- YouTube playlist support with playlist-named subfolders, configurable quality selection, merge headroom, and activity logs
 
 ## What is new
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
+import subprocess
 import threading
 import time
 from functools import wraps
@@ -45,6 +47,7 @@ YOUTUBE_QUALITY_TEMPLATE = (
     '%(format_note)j,%(acodec)j,%(abr)j,%(asr)j,'
     '%(audio_channels)j,%(language)j]}'
 )
+YOUTUBE_PLAYLIST_FALLBACK_TEMPLATE = "%(playlist_title,title)s"
 _watchers: set[tuple[str, str]] = set()
 _watchers_lock = threading.Lock()
 
@@ -196,6 +199,113 @@ def _replace_command_option(command: list[str], option: str, value: str) -> None
         command[index + 1] = value
 
 
+def _safe_youtube_folder_name(value: object) -> str | None:
+    """Return one filesystem-safe path component for a resolved media title."""
+    name = str(value or "").strip()
+    if not name or name.casefold() in {"na", "none", "null"}:
+        return None
+    name = re.sub(r'[\x00-\x1f\x7f/\\<>:"|?*]', "_", name)
+    name = re.sub(r"\s+", " ", name).strip(" .")
+    if not name or name in {".", ".."}:
+        return None
+
+    # Common filesystems cap a component at 255 bytes. Leave room for NAS
+    # normalization and collision suffixes while preserving whole characters.
+    encoded = name.encode("utf-8")
+    if len(encoded) > 220:
+        name = encoded[:220].decode("utf-8", errors="ignore").rstrip(" .")
+    return name or None
+
+
+def _resolve_youtube_playlist_folder(command: list[str], job: dict) -> str | None:
+    """Resolve a stable folder using the playlist title or its first video."""
+    cached = _safe_youtube_folder_name(job.get("playlist_folder"))
+    if cached:
+        return cached
+
+    # The embedded engine's size probe stores the top-level playlist title on
+    # the job before it asks us to build the download command. Reuse that probe
+    # in the normal case instead of making another network request.
+    probed_title = _safe_youtube_folder_name(
+        job.get("playlist_title") or job.get("title")
+    )
+    if probed_title:
+        job["playlist_folder"] = probed_title
+        return probed_title
+
+    # Reuse the engine's options so cookies, proxy settings, and extractor
+    # arguments also apply to this lightweight metadata request. Later yt-dlp
+    # options override download behavior without changing authentication.
+    metadata_command = command[:-1] + [
+        "--simulate",
+        "--flat-playlist",
+        "--playlist-items",
+        "1",
+        "--yes-playlist",
+        "--dump-single-json",
+        "--no-warnings",
+        command[-1],
+    ]
+    try:
+        completed = subprocess.run(
+            metadata_command,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if completed.returncode != 0:
+        return None
+
+    try:
+        metadata = json.loads(completed.stdout)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(metadata, dict):
+        return None
+
+    playlist_title = _safe_youtube_folder_name(
+        metadata.get("playlist_title") or metadata.get("title")
+    )
+    entries = metadata.get("entries")
+    first_video_title = None
+    if isinstance(entries, list) and entries and isinstance(entries[0], dict):
+        first_video_title = _safe_youtube_folder_name(entries[0].get("title"))
+    folder = playlist_title or first_video_title
+    if folder:
+        job["playlist_folder"] = folder
+    return folder
+
+
+def _put_youtube_output_in_subfolder(command: list[str], folder: str | None) -> None:
+    """Nest yt-dlp's existing output template under one playlist directory."""
+    # Literal percent signs in resolved titles must be escaped for yt-dlp's
+    # output-template parser. If metadata lookup failed, yt-dlp can still use
+    # its playlist title and fall back to the first entry's title.
+    directory = (
+        folder.replace("%", "%%")
+        if folder
+        else YOUTUBE_PLAYLIST_FALLBACK_TEMPLATE
+    )
+
+    for option in ("--output", "-o"):
+        try:
+            index = command.index(option)
+        except ValueError:
+            continue
+        if index + 1 < len(command):
+            output = Path(command[index + 1])
+            command[index + 1] = str(output.parent / directory / output.name)
+            return
+
+    command[-1:-1] = [
+        "--output",
+        str(Path(directory) / "%(title)s [%(id)s].%(ext)s"),
+    ]
+
+
 def _install_youtube_quality_tracking(
     module: ModuleType,
     default_preferences: dict[str, str] | None = None,
@@ -217,6 +327,9 @@ def _install_youtube_quality_tracking(
         )
         job["preferences"] = preferences
         command = list(original_build_command(job))
+        if job.get("playlist"):
+            folder = _resolve_youtube_playlist_folder(command, job)
+            _put_youtube_output_in_subfolder(command, folder)
         _replace_command_option(command, "--format", build_youtube_format_selector(preferences))
         requested_container = preferences["container"]
         fallback_container = "mkv" if requested_container == "mp4" else "mp4"
