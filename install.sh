@@ -18,11 +18,11 @@ if ! id "${APP_USER}" >/dev/null 2>&1; then
 fi
 
 apt-get update
-apt-get install --yes python3 python3-venv
+apt-get install --yes python3 python3-venv chromium chromium-driver chromium-sandbox xvfb xauth
 
 install -d -o "${APP_USER}" -g "${APP_GROUP}" "${INSTALL_DIR}" "${STATE_DIR}"
 install -d -o "${APP_USER}" -g "${APP_GROUP}" "${INSTALL_DIR}/templates"
-install -m 0644 "${SOURCE_DIR}/app.py" "${SOURCE_DIR}/engine_controls.py" "${SOURCE_DIR}/wsgi.py" "${SOURCE_DIR}/requirements.txt" "${INSTALL_DIR}/"
+install -m 0644 "${SOURCE_DIR}/app.py" "${SOURCE_DIR}/engine_controls.py" "${SOURCE_DIR}/file_share_browser.py" "${SOURCE_DIR}/wsgi.py" "${SOURCE_DIR}/requirements.txt" "${INSTALL_DIR}/"
 install -m 0644 "${SOURCE_DIR}/templates/index.html" "${INSTALL_DIR}/templates/index.html"
 
 for engine in /opt/raspi-download-manager/app.py /opt/hls-video-downloader/app.py /opt/pi-ytdlp-web/app.py; do

@@ -17,6 +17,13 @@
     .resource-block{margin-bottom:16px}.resource-heading{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:0 2px 12px}.resource-heading h2{font-size:17px}.resource-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric-card{padding:17px 18px}.metric-label{color:var(--faint);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.11em}.metric-value{margin-top:9px;font-size:28px;font-weight:720;letter-spacing:-.035em}.metric-detail{min-height:32px;margin-top:7px;color:var(--muted);font-size:11px;line-height:1.45}.meter{height:5px;margin-top:13px;overflow:hidden;background:#2a2925;border-radius:99px}.meter>span{display:block;height:100%;border-radius:inherit;background:var(--lime);transition:width .35s ease}.meter.warm>span{background:var(--orange)}.meter.hot>span{background:var(--red)}.storage-summary{margin-top:12px}.storage-list{padding:3px 18px 7px}.storage-row{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(180px,1.4fr) auto;align-items:center;gap:16px;padding:13px 0;border-bottom:1px solid var(--line)}.storage-row:last-child{border-bottom:0}.storage-name{min-width:0}.storage-name strong,.storage-name span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.storage-name strong{font-size:12px}.storage-name span{margin-top:4px;color:var(--faint);font-size:10px}.storage-amount{min-width:105px;color:var(--muted);font-size:11px;text-align:right}.storage-amount strong{display:block;color:var(--text);font-size:12px}.network-pair{display:flex;gap:14px}.network-pair span{white-space:nowrap}
     dialog{width:min(590px,calc(100vw - 28px));max-height:min(700px,calc(100vh - 28px));padding:0;overflow:hidden;color:var(--text);background:var(--surface);border:1px solid var(--strong);border-radius:17px;box-shadow:0 30px 100px rgba(0,0,0,.6)}dialog::backdrop{background:rgba(0,0,0,.68);backdrop-filter:blur(4px)}.dialog-head{display:flex;justify-content:space-between;align-items:center;padding:17px 18px;border-bottom:1px solid var(--line)}.close-button{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}.breadcrumb{padding:13px 18px;color:var(--muted);background:#151513;border-bottom:1px solid var(--line);font-size:11px}.folder-list{min-height:120px;max-height:390px;overflow:auto}.folder{width:100%;display:flex;align-items:center;gap:11px;padding:13px 18px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer}.folder:hover{background:var(--raised)}.folder-icon{color:var(--orange)}.folder-note{margin-left:auto;color:var(--faint);font-size:10px}.dialog-actions{display:flex;justify-content:flex-end;gap:12px;padding:14px 18px;border-top:1px solid var(--line)}.legal{margin:18px 2px 0;color:var(--faint);font-size:10px}
     @media(max-width:900px){.hero{grid-template-columns:1fr;gap:18px}.workspace{grid-template-columns:1fr}.system-grid{grid-template-columns:1fr}.resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-grid{grid-template-columns:1fr}.tool-grid{grid-template-columns:1fr}.tab-system{margin-left:0}}@media(max-width:600px){.shell{padding:18px 13px 55px}.topbar{margin-bottom:20px}.overall span:last-child{display:none}.tabs{margin-bottom:30px}.tab{padding:9px 11px}.tab-label{display:none}h1{font-size:42px}.url-row{grid-template-columns:1fr}.primary{width:100%}.composer-options{align-items:flex-start;flex-direction:column}.destination-line{max-width:100%}.section-head{align-items:flex-start;padding:15px;flex-direction:column}.job-meta,.progress-line,details,.job-preferences{margin-left:0}.job-actions{width:100%;margin-left:0}.youtube-defaults,.preference-grid{grid-template-columns:1fr}.tool-card{align-items:flex-start;flex-direction:column}.resource-grid{grid-template-columns:1fr}.resource-heading{align-items:flex-start;flex-direction:column}.storage-row{grid-template-columns:1fr}.storage-amount{text-align:left}.storage-row>.meter{margin-top:0}}
+    .file-urls .url-wrap{align-items:flex-start;padding-top:12px;padding-bottom:12px}
+    .file-urls textarea{height:auto;min-height:4.5em;resize:vertical;font:inherit;font-size:14px;line-height:1.5}
+    .file-urls .primary{align-self:start}
+    #filesNotice{white-space:pre-line;overflow-wrap:anywhere}
+    .file-browser{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 4px 0;font-size:12px;color:var(--muted)}
+    .file-browser[hidden]{display:none}
+    .file-browser a{color:var(--lime)}
   </style>
 </head>
 <body>
@@ -31,7 +38,21 @@
 
   <section id="view-files" class="view">
     <div class="hero"><div><div class="eyebrow">File downloader</div><h1>Drop a link.<br>Let the Pi handle it.</h1></div><p class="hero-copy">Inspect direct links, folder indexes, and public Google Drive folders. Downloads queue in parallel and automatically choose Pi staging or direct NAS storage.</p></div>
-    <section class="panel composer"><div class="url-row"><label class="url-wrap"><span class="url-icon">↗</span><input id="filesUrl" class="url-input" type="url" placeholder="Paste a file, folder, index page, or public Google Drive folder"></label><button id="filesInspect" class="primary">Inspect link</button></div><div class="composer-options"><label class="toggle"><input id="filesRecursive" type="checkbox"> Follow subfolders (up to 2 levels)</label><span class="destination-line"><span>⌁</span><code id="filesPath">Loading…</code></span></div><div id="filesNotice" class="notice"></div></section>
+    <section class="panel composer">
+      <div class="url-row file-urls">
+        <label class="url-wrap">
+          <span class="url-icon" aria-hidden="true">↗</span>
+          <textarea id="filesUrl" class="url-input" rows="3" aria-label="File links" placeholder="Paste file links, one per line. Bulleted lists work too." spellcheck="false"></textarea>
+        </label>
+        <button id="filesInspect" class="primary">Inspect links</button>
+      </div>
+      <div class="composer-options"><label class="toggle"><input id="filesRecursive" type="checkbox"> Follow subfolders (up to 2 levels)</label><span class="destination-line"><span>⌁</span><code id="filesPath">Loading…</code></span></div>
+      <div id="filesNotice" class="notice" role="status"></div>
+      <div id="filesBrowser" class="file-browser" hidden>
+        <button id="filesOpenBrowser" class="small-button">Open share pages in browser</button>
+        <span>Drag <a id="filesBookmarklet">Send files to DownloadCentral</a> to your bookmarks bar once. Run it on the share page.</span>
+      </div>
+    </section>
     <section id="filesStaging" class="panel staging"><div class="section-head"><div class="section-heading"><h2>Ready to queue</h2><span id="filesStageCount" class="count">0</span></div><div class="head-actions"><button id="filesSelectAll" class="text-button">Select all</button><button id="filesClear" class="text-button">Clear</button><button id="filesQueue" class="queue-button">Queue selected</button></div></div><div id="filesLinks" class="link-list"></div></section>
     <div class="workspace"><div class="column"><section class="panel"><div class="section-head"><div class="section-heading"><h2>In progress</h2><span id="filesActiveCount" class="count">0</span></div></div><div id="filesActive" class="jobs"></div></section><section class="panel"><div class="section-head"><div class="section-heading"><h2>Queue</h2><span id="filesQueuedCount" class="count">0</span></div><span class="summary">Queued destinations remain editable</span></div><div id="filesQueued" class="jobs"></div></section></div><div class="column"><section class="panel"><div class="section-head"><div class="section-heading"><h2>Recent</h2><span id="filesRecentCount" class="count">0</span></div></div><div id="filesRecent" class="jobs"></div></section><aside class="panel storage-card"><div class="storage-label">File library</div><div id="filesStoragePath" class="storage-path"></div><div class="storage-separator"></div><div class="storage-grid"><span>Small files</span><strong>Pi → NAS</strong><span>Large / unknown</span><strong>Direct to NAS</strong><span>Resume</span><strong>Automatic</strong></div></aside></div></div>
   </section>
@@ -63,6 +84,7 @@
 <script>
 const $=id=>document.getElementById(id),backend=service=>`/backend/${service}`;
 let healthData=null,settingsData=null,stagedFiles=[],folderTarget=null,folderCurrent={{ mount_root|tojson }};
+let fileInspection=null;
 const jobUiState=new Map();
 const activeStates=["preparing","downloading","processing","moving","cancelling"],terminalStates=["completed","failed","cancelled"];
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
@@ -71,7 +93,7 @@ function fmtRate(v){return v==null?"Collecting…":`${fmtBytes(v)}/s`}
 function fmtPercent(v){return v==null?"—":`${Number(v).toFixed(1)}%`}
 function fmtUptime(seconds){if(seconds==null)return"—";const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);return days?`${days}d ${hours}h`:hours?`${hours}h ${minutes}m`:`${minutes}m`}
 function meterHtml(value){const percent=value==null?0:Math.max(0,Math.min(100,Number(value))),tone=percent>=90?"hot":percent>=70?"warm":"";return`<div class="meter ${tone}"><span style="width:${percent}%"></span></div>`}
-async function api(url,options={}){const headers={...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})};const response=await fetch(url,{cache:"no-store",...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`${response.status} ${response.statusText}`);return data}
+async function api(url,options={}){const headers={...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})};const response=await fetch(url,{cache:"no-store",...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(data.error||`${response.status} ${response.statusText}`),{code:data.code});return data}
 function notice(service,message,type="error"){const n=$(`${service}Notice`);n.textContent=message;n.className=`notice show ${type}`}
 function takeCaptureRequest(){
   if(location.pathname.replace(/\/+$/,"")!=="/capture")return null;
@@ -99,8 +121,231 @@ async function refreshJobs(service){try{const data=await api(`${backend(service)
 async function refreshAllJobs(){await Promise.all(["files","hls","youtube"].map(refreshJobs))}
 
 function renderStaged(){const chosen=stagedFiles.filter(i=>i.selected).length;$("filesStaging").classList.toggle("show",stagedFiles.length>0);$("filesStageCount").textContent=`${chosen}/${stagedFiles.length}`;$("filesQueue").disabled=!chosen;$("filesQueue").textContent=chosen?`Queue ${chosen}`:"Queue selected";$("filesLinks").innerHTML=stagedFiles.map((i,n)=>`<div class="link-row"><input class="link-check" type="checkbox" data-stage="${n}" ${i.selected?"checked":""}><div class="link-main"><div class="link-name">${esc(i.title||i.filename||"Download")}</div><div class="link-url">${esc(i.url)}</div></div><button class="text-button" data-remove-stage="${n}">×</button></div>`).join("");document.querySelectorAll("[data-stage]").forEach(n=>n.onchange=()=>{stagedFiles[Number(n.dataset.stage)].selected=n.checked;renderStaged()});document.querySelectorAll("[data-remove-stage]").forEach(n=>n.onclick=()=>{stagedFiles.splice(Number(n.dataset.removeStage),1);renderStaged()})}
-$("filesInspect").onclick=async()=>{const url=$("filesUrl").value.trim();if(!url)return notice("files","Paste a link first.");const b=$("filesInspect");b.disabled=true;b.textContent="Inspecting…";try{const d=await api(`${backend("files")}/api/discover`,{method:"POST",body:JSON.stringify({url,recursive:$("filesRecursive").checked})});stagedFiles=(d.items||[]).map(i=>({...i,selected:i.selected!==false}));renderStaged();notice("files",`${stagedFiles.length} link${stagedFiles.length===1?"":"s"} ready to review.`,"ok")}catch(e){notice("files",e.message)}finally{b.disabled=false;b.textContent="Inspect link"}};
-$("filesQueue").onclick=async()=>{const items=stagedFiles.filter(i=>i.selected);try{const d=await api(`${backend("files")}/api/jobs`,{method:"POST",body:JSON.stringify({items,destination:""})});stagedFiles=[];renderStaged();$("filesUrl").value="";notice("files",`${d.count} download${d.count===1?"":"s"} queued.`,"ok");refreshJobs("files")}catch(e){notice("files",e.message)}};
+
+function pastedFileUrls(input){
+  const cleaned=input.replace(/\\([!-/:-@[-`{-~])/g,"$1");
+  const seen=new Set();
+  const urls=[];
+  for(const match of cleaned.matchAll(/https?:\/\/[^\s<>"`\\]+/gi)){
+    let url=match[0];
+    if(cleaned[match.index-1]==="("&&url.endsWith(")")) url=url.slice(0,-1);
+    try{
+      const address=new URL(url);
+      address.hash="";
+      if(seen.has(address.href)) continue;
+      seen.add(address.href);
+      urls.push(url);
+    }catch{
+      // Ignore malformed URLs in pasted text.
+    }
+  }
+  return urls;
+}
+
+function fileShareAddress(value,direct=false){
+  try{
+    const url=new URL(value);
+    const hosts=direct?["fuckingfast.co","www.fuckingfast.co","dl.fuckingfast.co"]:["fuckingfast.co","www.fuckingfast.co"];
+    const path=direct?/^\/dl\/.+/:/^\/(?:f\/)?[a-z0-9]{12}\/?$/i;
+    if(url.protocol==="https:"&&hosts.includes(url.host)&&!url.username&&!url.password&&path.test(url.pathname)) return url;
+  }catch{}
+  return null;
+}
+
+// Included with fileShareAddress in the bookmarklet so it can run on the host's origin.
+async function resolveSharesInBrowser(appOrigin){
+  if(!fileShareAddress(location.href)){
+    alert("Open the share page from DownloadCentral first.");
+    return;
+  }
+  const links=JSON.parse(new URLSearchParams(location.hash.slice(1)).get("download-central-files")||"[]");
+  if(!links.length){
+    alert("Use Open share pages in browser in DownloadCentral before running this bookmark.");
+    return;
+  }
+  if(window.downloadCentralResolving) return;
+  window.downloadCentralResolving=true;
+  const progress=document.createElement("div");
+  progress.setAttribute("role","status");
+  progress.style.cssText="position:fixed;z-index:2147483647;bottom:1rem;left:1rem;padding:12px 16px;background:#191917;color:#fff;border:1px solid #c9ff5a;border-radius:8px;font:14px system-ui";
+  document.body.append(progress);
+  const items=[],failed=[];
+  for(const [index,link] of links.entries()){
+    progress.textContent=`DownloadCentral · Preparing ${index+1} of ${links.length}`;
+    try{
+      const source=fileShareAddress(link);
+      const fileId=source.pathname.split("/").filter(Boolean).pop();
+      const pageUrl=new URL(source.pathname+source.search,location.origin);
+      let page=document;
+      if(location.pathname!==pageUrl.pathname||location.search!==pageUrl.search){
+        const landing=await fetch(pageUrl,{mode:"same-origin",signal:AbortSignal.timeout(15000)});
+        if(!landing.ok) throw new Error("The file host refused the page.");
+        page=new DOMParser().parseFromString(await landing.text(),"text/html");
+      }
+      const actionPath=`/f/${fileId}/go`;
+      const button=page.querySelector(`[hx-post="${actionPath}"],[data-hx-post="${actionPath}"],[hx-get="${actionPath}"],[data-hx-get="${actionPath}"]`);
+      if(!button) throw new Error("The Download button was unavailable.");
+      const method=button.hasAttribute("hx-post")||button.hasAttribute("data-hx-post")?"POST":"GET";
+      const response=await fetch(actionPath,{
+        method,mode:"same-origin",redirect:"manual",referrer:pageUrl.href,signal:AbortSignal.timeout(15000),
+        headers:{"HX-Request":"true","HX-Current-URL":pageUrl.href},
+      });
+      const destination=response.headers.get("HX-Redirect")||response.headers.get("Location");
+      const url=destination&&fileShareAddress(new URL(destination,location.origin).href,true);
+      if(!response.ok||!url) throw new Error("The Download button did not return a file URL.");
+      const slug=source.hash.slice(1);
+      let filename=slug;
+      try{filename=decodeURIComponent(slug)}catch{}
+      items.push({url:url.href,filename,title:filename||fileId});
+    }catch{
+      failed.push(link);
+    }
+  }
+  const target=new URL("/",appOrigin);
+  target.hash=new URLSearchParams({"files-from-browser":JSON.stringify({items,failed})}).toString();
+  location.replace(target.href);
+}
+
+function updateFileBrowser(){
+  const shares=pastedFileUrls($("filesUrl").value).filter(url=>fileShareAddress(url));
+  $("filesBrowser").hidden=!shares.length;
+}
+
+const browserBookmark=$("filesBookmarklet");
+const browserBookmarkCode=`(()=>{${fileShareAddress.toString()};(${resolveSharesInBrowser.toString()})(${JSON.stringify(location.origin)});})()`;
+browserBookmark.href=`javascript:${encodeURIComponent(browserBookmarkCode)}`;
+browserBookmark.onclick=event=>event.preventDefault();
+$("filesUrl").addEventListener("input",updateFileBrowser);
+$("filesOpenBrowser").onclick=()=>{
+  const shares=pastedFileUrls($("filesUrl").value).filter(url=>fileShareAddress(url));
+  if(!shares.length) return;
+  const first=new URL(shares[0]);
+  first.hash=new URLSearchParams({"download-central-files":JSON.stringify(shares)}).toString();
+  window.open(first.href,"_blank","noopener");
+};
+
+function importBrowserShares(){
+  const content=new URLSearchParams(location.hash.slice(1)).get("files-from-browser");
+  if(!content) return;
+  history.replaceState(null,"","#files");
+  try{
+    const {items,failed}=JSON.parse(content);
+    stagedFiles=items.filter(item=>fileShareAddress(item.url,true)).map(item=>({...item,selected:true}));
+    const failures=failed.filter(link=>fileShareAddress(link));
+    const input=failures.join("\n");
+    $("filesUrl").value=input;
+    fileInspection={input,failures};
+    renderStaged();
+    updateFileBrowser();
+    const message=failures.length?` ${failures.length} failed. Open the remaining share pages and complete any verification first.`:"";
+    notice("files",`${stagedFiles.length} links ready to queue.${message}`,failures.length?"error":"ok");
+  }catch{
+    notice("files","Could not import the links from your browser.");
+  }
+}
+importBrowserShares();
+
+function setFilesBusy(busy){
+  $("filesInspect").disabled=busy;
+  $("filesUrl").readOnly=busy;
+  $("filesStaging").inert=busy;
+  $("filesQueue").disabled=busy||!stagedFiles.some(item=>item.selected);
+}
+
+$("filesInspect").onclick=async()=>{
+  const input=$("filesUrl").value;
+  const urls=pastedFileUrls(input);
+  if(!urls.length) return notice("files","Paste at least one valid HTTP or HTTPS link.");
+  const button=$("filesInspect");
+  const recursive=$("filesRecursive").checked;
+  const results=new Array(urls.length);
+  let next=0,completed=0;
+  let browserVerification=false;
+  setFilesBusy(true);
+  button.textContent="Inspecting…";
+  try{
+    async function inspectLinks(){
+      while(next<urls.length){
+        const index=next++;
+        const url=urls[index];
+        if(browserVerification&&fileShareAddress(url)){
+          results[index]={verification:true};
+        }else{
+          try{
+            const data=await api("/api/files/discover",{method:"POST",body:JSON.stringify({url,recursive})});
+            if(!data.items?.length) throw new Error("No downloadable files found.");
+            results[index]=data;
+          }catch(error){
+            if(error.code==="file_share_verification"){
+              browserVerification=true;
+              results[index]={verification:true};
+            }else{
+              results[index]={error:error.message};
+            }
+          }
+        }
+        completed++;
+        if(urls.length>1) button.textContent=`Inspecting ${completed}/${urls.length}…`;
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(4,urls.length)},inspectLinks));
+    const failures=[];
+    const messages=[];
+    let needsVerification=0;
+    stagedFiles=[];
+    const seen=new Set();
+    for(const [index,result] of results.entries()){
+      const url=urls[index];
+      if(result.verification){
+        failures.push(url);
+        needsVerification++;
+        continue;
+      }
+      if(result.error){
+        failures.push(url);
+        messages.push(`${url} — ${result.error}`);
+        continue;
+      }
+      if(result.truncated) messages.push(`${url} — Only part of this source could be listed.`);
+      for(const item of result.items){
+        const key=JSON.stringify([item.url,item.relative_path||""]);
+        if(seen.has(key)) continue;
+        seen.add(key);
+        stagedFiles.push({...item,selected:item.selected!==false});
+      }
+    }
+    fileInspection={input,failures};
+    renderStaged();
+    const count=stagedFiles.length;
+    if(needsVerification) messages.unshift(`${needsVerification} link${needsVerification===1?" requires":"s require"} browser verification. Use Open share pages in browser.`);
+    notice("files",[`${count} link${count===1?"":"s"} ready to review.`,...messages].join("\n"),messages.length?"error":"ok");
+  }finally{
+    button.textContent="Inspect links";
+    setFilesBusy(false);
+  }
+};
+
+$("filesQueue").onclick=async()=>{
+  const items=stagedFiles.filter(item=>item.selected);
+  if(!items.length) return;
+  setFilesBusy(true);
+  try{
+    const data=await api(`${backend("files")}/api/jobs`,{method:"POST",body:JSON.stringify({items,destination:""})});
+    const failures=fileInspection?.failures||[];
+    if($("filesUrl").value===fileInspection?.input) $("filesUrl").value=failures.join("\n");
+    fileInspection=null;
+    stagedFiles=[];
+    renderStaged();
+    updateFileBrowser();
+    const pending=failures.length?` ${failures.length} could not be inspected.`:"";
+    notice("files",`${data.count} download${data.count===1?"":"s"} queued.${pending}`,failures.length?"error":"ok");
+    refreshJobs("files");
+  }catch(error){
+    notice("files",error.message);
+  }finally{
+    setFilesBusy(false);
+  }
+};
 $("filesSelectAll").onclick=()=>{const all=stagedFiles.every(i=>i.selected);stagedFiles.forEach(i=>i.selected=!all);renderStaged()};$("filesClear").onclick=()=>{stagedFiles=[];renderStaged()};
 function bindJobActions(service){document.querySelectorAll(`#view-${service} [data-action]`).forEach(n=>n.onclick=async()=>{const action=n.dataset.action,id=n.dataset.id;if(action==="destination"){folderTarget={type:"filejob",id};folderCurrent=n.dataset.path||"";$("folderDialog").showModal();loadFolders(folderCurrent);return}n.disabled=true;try{if(action==="preferences"){const panel=n.closest("details[data-preferences]"),preferences=Object.fromEntries([...panel.querySelectorAll("select[data-pref]")].map(s=>[s.dataset.pref,s.value]));preferences.restart=n.dataset.restart==="true";await api(`${backend(service)}/api/jobs/${encodeURIComponent(id)}/preferences`,{method:"PATCH",body:JSON.stringify(preferences)})}else await api(`${backend(service)}/api/jobs/${encodeURIComponent(id)}${action==="delete"?"":`/${action}`}`,{method:action==="delete"?"DELETE":"POST",body:action==="delete"?undefined:"{}"});refreshJobs(service)}catch(e){notice(service,e.message);n.disabled=false}})}
 
@@ -137,7 +382,13 @@ async function pollUpdate(id,button){try{const d=await api(`/api/tools/updates/$
 
 async function loadFolders(path){$("folderList").innerHTML='<div class="empty">Loading folders…</div>';try{const fileMode=folderTarget?.type==="filejob",d=await api(fileMode?`${backend("files")}/api/directories?path=${encodeURIComponent(path)}`:`/api/directories?path=${encodeURIComponent(path)}`);folderCurrent=d.current;$("folderBreadcrumb").textContent=d.absolute||d.current;const rows=[];if(d.parent!==null&&d.parent!==undefined)rows.push(`<button class="folder" data-folder="${esc(d.parent)}"><span class="folder-icon">↰</span>Parent folder</button>`);for(const f of d.children)rows.push(`<button class="folder" data-folder="${esc(f.path)}"><span class="folder-icon">▰</span>${esc(f.name)}${fileMode?"":`<span class="folder-note">${f.writable?"writable":"read only"}</span>`}</button>`);$("folderList").innerHTML=rows.join("")||'<div class="empty">No visible subfolders</div>';document.querySelectorAll("[data-folder]").forEach(n=>n.onclick=()=>loadFolders(n.dataset.folder))}catch(e){$("folderList").innerHTML=`<div class="empty">${esc(e.message)}</div>`}}
 document.querySelectorAll("[data-browse-setting]").forEach(n=>n.onclick=()=>{folderTarget={type:"setting",name:n.dataset.browseSetting};$("folderDialog").showModal();loadFolders($(`setting-${folderTarget.name}`).value||{{ mount_root|tojson }})});$("folderClose").onclick=()=>$("folderDialog").close();$("folderChoose").onclick=async()=>{if(folderTarget?.type==="filejob"){try{await api(`${backend("files")}/api/jobs/${folderTarget.id}`,{method:"PATCH",body:JSON.stringify({destination:folderCurrent})});refreshJobs("files")}catch(e){notice("files",e.message)}}else{$(`setting-${folderTarget.name}`).value=folderCurrent}$("folderDialog").close()};$("folderDialog").onclick=e=>{if(e.target===$("folderDialog"))$("folderDialog").close()};
-for(const id of ["filesUrl","hlsUrl","youtubeUrl"]){$(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$({filesUrl:"filesInspect",hlsUrl:"hlsQueue",youtubeUrl:"youtubeQueue"}[id]).click()}})}
+$("filesUrl").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){
+    event.preventDefault();
+    $("filesInspect").click();
+  }
+});
+for(const id of ["hlsUrl","youtubeUrl"]){$(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$({hlsUrl:"hlsQueue",youtubeUrl:"youtubeQueue"}[id]).click()}})}
 loadSettings();refreshHealth();refreshResources();refreshAllJobs();setInterval(refreshAllJobs,2000);setInterval(refreshResources,5000);setInterval(refreshHealth,30000);
 </script>
 </body>

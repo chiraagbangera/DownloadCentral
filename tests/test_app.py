@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 
 import app as central
+from file_share_browser import FileShareVerificationRequired, VERIFICATION_MESSAGE
 
 
 @pytest.fixture()
@@ -40,6 +42,7 @@ def test_index_exposes_uniform_job_controls_and_persistent_logs(client):
     assert b"Selected audio stream" in response.data
     assert b"setting-youtube-resolution" in response.data
     assert b"preferenceEditorHtml(service,j)" in response.data
+    assert b"Open share pages in browser" in response.data
 
 
 def test_capture_route_serves_fragment_receiver(client):
@@ -103,6 +106,99 @@ def test_proxy_forwards_to_selected_backend(client, monkeypatch):
     assert response.status_code == 202
     assert seen["url"] == "http://127.0.0.1:99/api/download"
     assert json.loads(seen["kwargs"]["data"])["url"].endswith(".m3u8")
+
+
+def test_file_discovery_still_uses_the_embedded_engine_for_regular_links(client, monkeypatch):
+    from flask import Flask, request
+
+    engine = Flask("files")
+
+    @engine.post("/api/discover")
+    def discover():
+        return request.get_json()
+
+    monkeypatch.setattr(central, "embedded_services", {"files": engine})
+    payload = {"url": "https://drive.google.com/drive/folders/example", "recursive": True}
+    response = client.post("/api/files/discover", json=payload)
+
+    assert response.status_code == 200
+    assert response.get_json() == payload
+
+
+def test_file_share_uses_the_download_button_and_keeps_the_part_filename(client, monkeypatch):
+    share = "https://fuckingfast.co/0123456789ab"
+    direct = "https://dl.fuckingfast.co/dl/example?token=a%2Bb"
+    landing = "https://fuckingfast.co/f/0123456789ab"
+    action = f"{landing}/go"
+    calls = []
+
+    def host_request(session, method, url, **options):
+        calls.append((method.upper(), url))
+        assert not options["allow_redirects"]
+        response = central.requests.Response()
+        response.url = url
+        response.status_code = 200
+        response.raw = BytesIO()
+        if url == share:
+            response.status_code = 302
+            response.headers["Location"] = landing
+        elif url == landing:
+            response.raw = BytesIO(b'<button hx-post="/f/0123456789ab/go">Download</button>')
+        else:
+            assert url == action
+            assert options["headers"]["Referer"] == landing
+            response.headers["HX-Redirect"] = direct
+        return response
+
+    monkeypatch.setattr(central.requests.Session, "request", host_request)
+    response = client.post("/api/files/discover", json={"url": f"{share}#Test%20Archive.part04.rar"})
+
+    assert response.status_code == 200
+    assert calls == [("GET", share), ("GET", landing), ("POST", action)]
+    assert response.get_json()["items"] == [
+        {"url": direct, "title": "Test Archive.part04.rar", "filename": "Test Archive.part04.rar"}
+    ]
+
+
+def test_file_share_reports_verification_without_returning_a_download(client, monkeypatch):
+    def host_request(session, method, url, **options):
+        response = central.requests.Response()
+        response.status_code = 403
+        response.raw = BytesIO()
+        response.headers["CF-Mitigated"] = "challenge"
+        return response
+
+    def verify_in_browser(page_url, file_id):
+        raise FileShareVerificationRequired(VERIFICATION_MESSAGE)
+
+    monkeypatch.setattr(central.requests.Session, "request", host_request)
+    monkeypatch.setattr(central.file_share_browser, "resolve", verify_in_browser)
+    response = client.post("/api/files/discover", json={"url": "https://fuckingfast.co/0123456789ab#file.rar"})
+
+    assert response.status_code == 502
+    assert response.get_json()["code"] == "file_share_verification"
+    assert "Open share pages in browser" in response.get_json()["error"]
+
+
+def test_file_share_uses_the_browser_after_http_is_blocked(client, monkeypatch):
+    share = "https://fuckingfast.co/0123456789ab"
+    direct = "https://dl.fuckingfast.co/dl/example"
+
+    def blocked(page_url, file_id):
+        raise central.FileShareBrowserRequired()
+
+    def browser_download(page_url, file_id):
+        assert page_url == share
+        assert file_id == "0123456789ab"
+        return direct
+
+    monkeypatch.setattr(central, "resolve_file_share", blocked)
+    monkeypatch.setattr(central.file_share_browser, "resolve", browser_download)
+    response = client.post("/api/files/discover", json={"url": f"{share}#file.part01.rar"})
+
+    assert response.status_code == 200
+    assert response.get_json()["items"][0]["url"] == direct
+    assert response.get_json()["items"][0]["filename"] == "file.part01.rar"
 
 
 def test_directory_browser_stays_below_mount(client, tmp_path):

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import secrets
 import shutil
 import subprocess
@@ -11,12 +12,14 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin, urlsplit
 
 import requests
+from bs4 import BeautifulSoup
 from flask import Flask, Response, jsonify, render_template, request
 
 from engine_controls import YOUTUBE_DEFAULT_PREFERENCES, normalize_youtube_preferences
+from file_share_browser import FileShareVerificationRequired, file_share_browser
 
 
 APP_NAME = "Download Central"
@@ -25,6 +28,9 @@ STATE_DIR = Path(os.environ.get("STATE_DIR", "/var/lib/download-central")).resol
 SETTINGS_PATH = Path(os.environ.get("SETTINGS_PATH", str(STATE_DIR / "settings.json"))).resolve()
 ADMIN_HELPER = os.environ.get("ADMIN_HELPER", "/usr/local/sbin/download-central-admin")
 REQUEST_TIMEOUT = max(2, int(os.environ.get("BACKEND_TIMEOUT", "15")))
+FILE_SHARE_HOSTS = {"fuckingfast.co", "www.fuckingfast.co"}
+FILE_SHARE_PATH = re.compile(r"/(?:f/)?([a-zA-Z0-9]{12})/?")
+FILE_SHARE_PAGE_LIMIT = 512 * 1024
 
 SERVICES = {
     "files": {
@@ -444,6 +450,135 @@ def proxy_backend(service: str, path: str):
         if key.lower() not in HOP_BY_HOP_HEADERS | {"content-length", "content-encoding"}
     ]
     return Response(upstream.content, status=upstream.status_code, headers=response_headers)
+
+
+def file_share_download_url(page_url: str, href: str) -> str | None:
+    try:
+        candidate = urlsplit(urljoin(page_url, href.strip()))
+    except ValueError:
+        return None
+    if (
+        candidate.scheme == "https"
+        and candidate.netloc.lower() in FILE_SHARE_HOSTS | {"dl.fuckingfast.co"}
+        and candidate.path.startswith("/dl/")
+        and len(candidate.path) > len("/dl/")
+    ):
+        return candidate._replace(fragment="").geturl()
+    return None
+
+
+class FileShareBrowserRequired(ValueError):
+    pass
+
+
+def check_file_share_response(response: requests.Response) -> None:
+    if response.headers.get("CF-Mitigated", "").lower() == "challenge" or response.status_code == 403:
+        raise FileShareBrowserRequired("The file host blocked the HTTP request.")
+    response.raise_for_status()
+
+
+def resolve_file_share(page_url: str, file_id: str) -> str:
+    with requests.Session() as session:
+        for _ in range(3):
+            with session.get(page_url, timeout=REQUEST_TIMEOUT, allow_redirects=False, stream=True) as response:
+                check_file_share_response(response)
+                if not response.is_redirect:
+                    html = bytearray()
+                    for chunk in response.iter_content(chunk_size=64 * 1024):
+                        html.extend(chunk)
+                        if len(html) > FILE_SHARE_PAGE_LIMIT:
+                            raise ValueError("The file host returned a page that is too large to inspect.")
+                    break
+                location = response.headers["Location"]
+                direct_url = file_share_download_url(page_url, location)
+                if direct_url:
+                    return direct_url
+                next_page = urlsplit(urljoin(page_url, location))
+                match = FILE_SHARE_PATH.fullmatch(next_page.path)
+                if (
+                    next_page.scheme != "https"
+                    or next_page.netloc.lower() not in FILE_SHARE_HOSTS
+                    or not match
+                    or match[1] != file_id
+                ):
+                    raise ValueError("The file host redirected outside the share page.")
+                page_url = next_page._replace(fragment="").geturl()
+        else:
+            raise ValueError("The file host redirected too many times.")
+
+        page = BeautifulSoup(bytes(html), "html.parser")
+        for link in page.select("a[href]"):
+            direct_url = file_share_download_url(page_url, link["href"])
+            if direct_url:
+                return direct_url
+        for match in re.finditer(rb"window\.open\(\s*(['\"])([^'\"]+)\1", html):
+            direct_url = file_share_download_url(page_url, match[2].decode("utf-8", errors="replace"))
+            if direct_url:
+                return direct_url
+
+        for method in ("post", "get"):
+            attribute = f"hx-{method}"
+            for button in page.select(f"[{attribute}], [data-{attribute}]"):
+                href = button.get(attribute) or button.get(f"data-{attribute}", "")
+                action = urlsplit(urljoin(page_url, href))
+                if (
+                    action.scheme != "https"
+                    or action.netloc != urlsplit(page_url).netloc
+                    or action.path != f"/f/{file_id}/go"
+                ):
+                    continue
+                headers = {"HX-Request": "true", "HX-Current-URL": page_url, "Referer": page_url}
+                if method == "post":
+                    headers["Origin"] = f"{action.scheme}://{action.netloc}"
+                with session.request(
+                    method, action.geturl(), headers=headers, timeout=REQUEST_TIMEOUT,
+                    allow_redirects=False, stream=True,
+                ) as response:
+                    check_file_share_response(response)
+                    location = response.headers.get("HX-Redirect") or response.headers.get("Location", "")
+                    direct_url = file_share_download_url(page_url, location)
+                    if direct_url:
+                        return direct_url
+                break
+
+    raise FileShareBrowserRequired("The share page did not return a direct download link.")
+
+
+@app.post("/api/files/discover")
+def discover_file():
+    payload = request.get_json(silent=True)
+    url = payload.get("url") if isinstance(payload, dict) else None
+    if not isinstance(url, str):
+        return jsonify({"error": "Enter a valid HTTP or HTTPS address."}), 400
+    try:
+        source = urlsplit(url.strip())
+    except ValueError:
+        return jsonify({"error": "Enter a valid HTTP or HTTPS address."}), 400
+    share = FILE_SHARE_PATH.fullmatch(source.path)
+    if share and source.scheme in {"http", "https"} and source.netloc.lower() in FILE_SHARE_HOSTS:
+        page_url = source._replace(scheme="https", fragment="").geturl()
+        try:
+            try:
+                direct_url = resolve_file_share(page_url, share[1])
+            except FileShareBrowserRequired:
+                browser_url = file_share_browser.resolve(page_url, share[1])
+                direct_url = file_share_download_url(page_url, browser_url)
+                if direct_url is None:
+                    raise ValueError("The Download button returned an invalid file URL.")
+        except FileShareVerificationRequired as error:
+            return jsonify({"error": str(error), "code": "file_share_verification"}), 502
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 502
+        except (requests.RequestException, OSError) as error:
+            return jsonify({"error": f"Could not read the file share: {error}"}), 502
+        filename = unquote(source.fragment).strip()
+        return jsonify({"items": [{"url": direct_url, "title": filename or share[1], "filename": filename}]})
+
+    engine = embedded_services.get("files")
+    if engine is not None:
+        with engine.test_client() as client:
+            return client.post("/api/discover", json=payload)
+    return proxy_backend("files", "api/discover")
 
 
 @app.get("/api/settings")
